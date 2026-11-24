@@ -6419,8 +6419,20 @@ if(typeof ov==='function')window.wbView=function(){
  h=h.replace('<div class="wb">','<div class="wb fx-stu">').replace('</div><div id="wbBoardPane">','<button id="fxTabBs" onclick="FXE.tab()">📝 بابل شيت</button></div><div id="wbBoardPane">')
   .replace(/<\/div>$/,'<div id="fxBsPane" hidden></div><div id="fxLock"><div style="font-size:2.4rem">🔒</div><p>أرشيف المحاضرات مقفول — اكتب الرقم السري عشان تفتحه.</p><button onclick="WB.show(\'arc\')">🔑 فتح الأرشيف</button></div></div>');
  setTimeout(function(){sync();watch()},30);return h};
+/* الزائر (مراجعة مجانية) مايدخلش نماذج الأسئلة — المشتركين بس */
+function isVisitor(){try{var a=JSON.parse(localStorage.getItem('modo_auth')||'null');return!!(a&&a.tier==='review')&&!isAdmin()}catch(e){return false}}
+function needCode(){
+ if($('#fxCodeOv'))return;
+ var o=document.createElement('div');o.className='fxg-ov';o.id='fxCodeOv';
+ o.innerHTML='<div class="fxg-c" role="dialog" aria-modal="true"><div class="fxg-big">🔒</div><h3>نماذج الأسئلة للمشتركين</h3><p>ادخل كود الاشتراك لكي تدخل على نماذج الأسئلة (البابل شيت).</p><button class="fxg-go" id="fxCodeLogin">🔑 الدخول بكود الاشتراك</button><button class="fxg-go" id="fxCodeBack" style="background:transparent;color:inherit;border:1px solid currentColor;margin-top:8px">رجوع</button></div>';
+ document.body.appendChild(o);
+ function close(){o.remove()}
+ $('#fxCodeBack',o).onclick=close;o.addEventListener('click',function(e){if(e.target===o)close()});
+ $('#fxCodeLogin',o).onclick=function(){try{localStorage.removeItem('modo_auth');localStorage.removeItem('modo_ok');localStorage.removeItem('modo_guest');sessionStorage.removeItem('fx_gauto')}catch(e){}location.reload()};
+ setTimeout(function(){try{$('#fxCodeLogin',o).focus()}catch(e){}},50)}
 var inner=WB.show;
 WB.show=function(t){
+ if(t==='bs'&&isVisitor()){needCode();return}
  if(t==='bs'){WB.tab='bs';var s=P();if(!s)return;var b=$('#wbBoardPane'),a=$('#wbArcPane');if(b)b.hidden=true;if(a)a.hidden=true;s.hidden=false;setOn('bs');draw();return}
  var s2=P();if(s2)s2.hidden=true;
  if(t==='board'&&!isAdmin())t='arc';
@@ -6498,7 +6510,7 @@ function saveGuest(r,p){
  ls('modo_auth',JSON.stringify({code:r.code,tok:r.token,name:r.name,tier:'review'}));
  ls('modo_reg','1');ls('modo_guest','1');ls('modo_rphone',p);ls('modo_rname',r.name);ls('modo_ok',String(Date.now()))}
 /* وضع "قريبًا": خليه false لما تحبي تفتحي الدخول كزائر فعليًا */
-var SOON=true;
+var SOON=false;
 function soonMsg(){
  if($('#fxgOv'))return;
  var o=document.createElement('div');o.className='fxg-ov';o.id='fxgOv';
@@ -6597,43 +6609,5 @@ if(!authA())autoEnter();
 })();
 </script>
 
-
-<script id="wb-lock-js">
-/* ===== قفل مؤقت للسبورة التفاعلية على مشتركي المنصة بباسورد =====
-   لإلغاء القفل: غيّر WB_LOCK_ON إلى false (أو احذف السكربت ده كله). الزائر (المراجعة النهائية المجانية) مش متأثر. */
-(function(){
-'use strict';
-var WB_LOCK_ON=true, WB_PASS='123', KEY='wb_unlocked_v1';
-function ss(k,v){try{if(v===undefined)return sessionStorage.getItem(k);sessionStorage.setItem(k,v)}catch(e){}}
-function guest(){try{return typeof isGuest==='function'&&isGuest()}catch(e){return false}}
-function locked(){return WB_LOCK_ON&&ss(KEY)!=='1'&&!guest()}
-function ask(ok){
- var old=document.getElementById('wbLockM');if(old)old.remove();
- var o=document.createElement('div');o.id='wbLockM';
- o.style.cssText='position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px;direction:rtl';
- o.innerHTML='<div style="background:#fff;color:#1a2b3c;border-radius:16px;padding:22px;max-width:340px;width:100%;text-align:center;font-family:inherit;box-shadow:0 10px 40px rgba(0,0,0,.4)">'
- +'<div style="font-size:40px">🔒</div><h3 style="margin:8px 0">السبورة التفاعلية مقفولة مؤقتًا</h3>'
- +'<p style="margin:0 0 12px;font-size:14px;opacity:.8">اكتب الباسورد للدخول</p>'
- +'<input id="wbLockI" type="password" inputmode="numeric" autocomplete="off" placeholder="الباسورد" style="width:100%;box-sizing:border-box;padding:10px;border:1px solid #cbd5e1;border-radius:10px;font-size:16px;text-align:center">'
- +'<div id="wbLockE" style="color:#d33;font-size:13px;min-height:18px;margin:6px 0"></div>'
- +'<div style="display:flex;gap:8px"><button id="wbLockOk" style="flex:1;padding:10px;border:0;border-radius:10px;background:#0d9488;color:#fff;font-weight:800">دخول</button>'
- +'<button id="wbLockNo" style="flex:1;padding:10px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;font-weight:800">إلغاء</button></div></div>';
- document.body.appendChild(o);
- var i=o.querySelector('#wbLockI');setTimeout(function(){i.focus()},50);
- function sub(){if(i.value.trim()===WB_PASS){ss(KEY,'1');o.remove();ok()}else{o.querySelector('#wbLockE').textContent='الباسورد غلط';i.value='';i.focus()}}
- o.querySelector('#wbLockOk').onclick=sub;
- o.querySelector('#wbLockNo').onclick=function(){o.remove()};
- i.addEventListener('keydown',function(e){if(e.key==='Enter')sub()});
-}
-var g0=window.go;
-if(typeof g0==='function')window.go=function(i){
- if((i==='wb'||i===-6)&&locked()){ask(function(){g0.call(window,i)});return}
- return g0.apply(this,arguments)};
-var prev=0,r0=window.render;
-if(typeof r0==='function')window.render=function(){
- try{if(typeof cur!=='undefined'){if(cur===-6&&locked())cur=(prev!==-6?prev:0);else if(cur!==-6)prev=cur}}catch(e){}
- return r0.apply(this,arguments)};
-})();
-</script>
 </body>
 </html>
