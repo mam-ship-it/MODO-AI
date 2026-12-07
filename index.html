@@ -438,7 +438,7 @@ body.adm-open>*:not(#adm):not(#adm-x){display:none!important}
       ov.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(5,12,30,.65);display:flex;align-items:flex-start;justify-content:center;padding:16px;overflow:auto';
       ov.innerHTML =
         '<div dir="' + (B ? 'rtl' : 'ltr') + '" style="margin:auto;background:var(--card,#fff);color:var(--ink,#0d2247);border-radius:16px;max-width:460px;width:100%;padding:22px;box-shadow:0 20px 60px rgba(0,0,0,.4);font-family:inherit;line-height:1.7">' +
-        '<h3 style="margin:0 0 8px;font-size:1.2rem">🔑 ' + T.h + '</h3>' +
+        '<h3 style="margin:0 0 8px;font-size:1.2rem">🔑 ' + (lsGet() ? (B ? 'غيّر مفتاح Gemini' : 'Change your Gemini key') : T.h) + '</h3>' +
         '<p style="margin:0 0 10px;font-size:.92rem;opacity:.85">' + T.p + '</p>' +
         '<a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener" style="display:inline-block;margin:0 0 10px;padding:8px 14px;border-radius:99px;background:#eaf3ff;color:#1f5fb3;font-weight:700;font-size:.88rem;text-decoration:none">' + (B ? '🔗 افتح صفحة المفتاح المجاني' : '🔗 Open the free key page') + '</a>' +
         '<details open style="margin:0 0 12px;font-size:.88rem"><summary style="cursor:pointer;font-weight:700">' + T.s + '</summary>' +
@@ -652,11 +652,37 @@ body.adm-open>*:not(#adm):not(#adm-x){display:none!important}
   }
 
   window.claude = { use: async function (name) { return name === 'sample' ? sample : null; } };
+  var offerT = 0;
+  function offerChange() {
+    try {
+      var B = isAr(), old = document.getElementById('modoKeyOffer');
+      if (old) old.remove();
+      clearTimeout(offerT);
+      var d = document.createElement('div');
+      d.id = 'modoKeyOffer'; d.dir = B ? 'rtl' : 'ltr';
+      d.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:18px;z-index:99998;max-width:92vw;display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center;padding:10px 14px;border-radius:16px;background:#0f3a7d;color:#fff;font:700 .88rem Cairo,system-ui,sans-serif;box-shadow:0 8px 28px rgba(0,0,0,.35)';
+      d.innerHTML = '<span>' + (B ? 'مشكلة في مفتاح Gemini؟' : 'Problem with your Gemini key?') + '</span>' +
+        '<button type="button" style="padding:7px 14px;border-radius:99px;border:0;background:#ffd23f;color:#0b1f44;font:inherit;cursor:pointer">🔑 ' + (B ? 'غيّر المفتاح' : 'Change key') + '</button>' +
+        '<button type="button" aria-label="close" style="border:0;background:transparent;color:#fff;font-size:1.1rem;cursor:pointer">✕</button>';
+      var bs = d.querySelectorAll('button');
+      bs[0].onclick = function () { d.remove(); askKey().catch(function () {}); };
+      bs[1].onclick = function () { d.remove(); };
+      document.body.appendChild(d);
+      offerT = setTimeout(function () { if (d.parentNode) d.remove(); }, 20000);
+    } catch (e) {}
+  }
   window.MODO_AI_KEY = {
     open: function () { return askKey().catch(function () {}); },
     clear: function () { lsSet(''); },
-    has: function () { return !!lsGet(); }
+    has: function () { return !!lsGet(); },
+    offer: function (code) {
+      if (/^(invalid_key|no_credit|auth_key_unsupported|region|rate_limited)$/.test(code || '')) offerChange();
+    }
   };
+  document.addEventListener('click', function (e) {
+    var t = e.target && e.target.closest && e.target.closest('[data-modo-key]');
+    if (t) { e.preventDefault(); window.MODO_AI_KEY.open(); }
+  });
 })();
 </script>
 <style>
@@ -1136,8 +1162,8 @@ function sheetView(){const B=lang==="ar";return `<h2>${t("sheet")}</h2>${B?SHGUI
 <label class="lb">${B?"هتحل شيت إيه؟":"Which sheet are you solving?"} <select id="sh" onchange="document.getElementById('shq').textContent=SHEETS[this.value].q">${SHEETS.map((x,i)=>`<option value="${i}">${x.name}</option>`).join("")}</select></label>
 <details class="lb"><summary>${B?"شوف بنود الشيت":"View the sheet sections"}</summary><pre id="shq" style="white-space:pre-wrap;font:inherit;font-size:.85rem">${esc(SHEETS[0].q)}</pre></details>
 <label class="lb">${B?"السيناريو (بيانات الحالة)":"Scenario (case data)"}</label><textarea id="shc" rows="8"></textarea>
-<div class="ctl"><button class="btn" onclick="shGo(false)">${B?"حلّ الشيت":"Solve the sheet"}</button><button class="btn alt" onclick="shCopy()">${B?"نسخ":"Copy"}</button></div><div class="msg a" id="sho" style="margin-top:12px;max-width:100%;white-space:normal" hidden></div>`}
-function aiErrMsg(e){const B=lang==="ar",c=e&&e.code;
+<div class="ctl"><button class="btn" onclick="shGo(false)">${B?"حلّ الشيت":"Solve the sheet"}</button><button class="btn alt" onclick="shCopy()">${B?"نسخ":"Copy"}</button><button class="btn alt" type="button" data-modo-key>${B?"🔑 تغيير مفتاح Gemini":"🔑 Change Gemini key"}</button></div><div class="msg a" id="sho" style="margin-top:12px;max-width:100%;white-space:normal" hidden></div>`}
+function aiErrMsg(e){const B=lang==="ar",c=e&&e.code;try{window.MODO_AI_KEY&&MODO_AI_KEY.offer(c)}catch(_){}
 const M={
 cancelled:["⚠️ محتاج مفتاح Google Gemini المجاني عشان المساعد يشتغل. جرّب تبعت السؤال تاني وأدخل المفتاح.","⚠️ The assistant needs your free Google Gemini API key. Send your question again and enter the key."],
 invalid_key:["⚠️ مفتاح Gemini غير صالح. انسخه كاملًا من Google AI Studio بدون مسافات أو علامات اقتباس.","⚠️ The Gemini API key is invalid. Copy the complete key from Google AI Studio without spaces or quotes."],
@@ -4201,7 +4227,7 @@ function render(){
  if(tab==="video"){h+=d?video(d):`<p class="note">${t("soon")}</p>`}
  if(tab==="vr"){h+=cur===2?vrView():cur===3?epView():cur===4?rxView():cur===5?ls6View():cur===0?abView():cur===1?tmView():cur===6?oxqView():cur===8?veqView():cur===7?ctgView():cur===9?ptgView():cur===10?apgarView():cur===11?placentaView():cur===12?umView():cur===13?reedaView():`<p class="note">${t("soon")}</p>`}
  if(tab==="info"){h+=infoView()}
- if(tab==="ask"){h+=`<div class="chat" id="chat">${chatLog.map(m=>`<div class="msg ${m.r}">${esc(m.c)}</div>`).join("")}</div><p class="note">${lang==="ar"?"⚠️ الرد من الذكاء الاصطناعي؛ راجع المعلومة المهمة مع الكتاب أو الدكتورة.":"⚠️ AI-generated; verify key facts with the textbook or your instructor."}</p><div class="ask"><input id="q" placeholder="${t("ph")}" onkeydown="if(event.key==='Enter')send()"><button class="btn" onclick="send()">${t("send")}</button></div>`}
+ if(tab==="ask"){h+=`<div class="chat" id="chat">${chatLog.map(m=>`<div class="msg ${m.r}">${esc(m.c)}</div>`).join("")}</div><p class="note">${lang==="ar"?"⚠️ الرد من الذكاء الاصطناعي؛ راجع المعلومة المهمة مع الكتاب أو الدكتورة.":"⚠️ AI-generated; verify key facts with the textbook or your instructor."}</p><div class="ask"><input id="q" placeholder="${t("ph")}" onkeydown="if(event.key==='Enter')send()"><button class="btn" onclick="send()">${t("send")}</button></div><p class="note" style="text-align:center"><a href="#" data-modo-key style="font-weight:700">${lang==="ar"?"🔑 تغيير مفتاح Gemini":"🔑 Change Gemini key"}</a></p>`}
  $("#view").innerHTML=h;vstat();if(tab==="vr"&&cur===2)vrInit()
  }catch(renderErr){
   const box=$("#view");
