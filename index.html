@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap"></noscript>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@700&family=Amiri:wght@700&display=swap" media="print" onload="this.media='all'">
+<script>/* الدخول للمشتركين فقط: إلغاء أي جلسة زائر قديمة */(function(){try{var s=localStorage,a=JSON.parse(s.getItem('modo_auth')||'null');if(s.getItem('modo_guest')||(a&&(a.tier==='review'||String(a.code||'').indexOf('GUEST-')===0))){['modo_auth','modo_ok','modo_guest','modo_reg'].forEach(function(k){s.removeItem(k)})}}catch(e){}})();</script>
 <script id="fx-skip-early">/* زائر داخل (بعد التسجيل أو راجع تاني): نخفي شاشة التحميل وبوابة الدخول من أول لحظة عشان مايظهرش أي وميض */
 (function(){try{var g=false;if(sessionStorage.getItem('fx_skip'))g=true;else{var a=JSON.parse(localStorage.getItem('modo_auth')||'null');if(a&&a.tier==='review')g=true}
 if(g){var d=document.documentElement;d.classList.add('fx-skip');var s=document.createElement('style');s.id='fx-skip-css';s.textContent='html.fx-skip #spl,html.fx-skip #mg{display:none!important}';document.head.appendChild(s);
@@ -815,7 +816,7 @@ const E={nocode:'الكود غير صحيح',name:'الاسم لا يطابق ا
 const $=s=>document.querySelector(s),ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);v===null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}};
 let dev=ls('modo_dev');if(!dev){dev=crypto.randomUUID?crypto.randomUUID():Math.random().toString(36).slice(2)+Date.now();ls('modo_dev',dev)}
 let A=null,iv,mode=(ls('modo_reg')||ls('modo_req'))?'l':'r';try{A=JSON.parse(ls('modo_auth')||'null')}catch(e){}
-const call=(a,d)=>(a==='check'&&d&&String(d.code||'').indexOf('GUEST-')===0)?Promise.resolve({ok:true}):MODO_RPC(Object.assign({a,dev},d));
+const call=(a,d)=>MODO_RPC(Object.assign({a,dev},d));
 const show=()=>{$('#mg').style.display='flex';document.body.style.overflow='hidden'},hide=()=>{$('#mg').style.display='none';document.body.style.overflow=''};
 const lk=on=>document.documentElement.classList.toggle('mlock',on);
 function wm(t){const x=t.replace(/[&<>"]/g,''),s=`<svg xmlns="http://www.w3.org/2000/svg" width="300" height="190"><text x="150" y="95" text-anchor="middle" transform="rotate(-25 150 95)" font-family="sans-serif" font-size="15" font-weight="700" fill="rgba(110,125,150,.17)">${x}</text></svg>`;$('#mgw').style.backgroundImage=`url("data:image/svg+xml,${encodeURIComponent(s)}")`}
@@ -6530,138 +6531,7 @@ html.tier-review .fx-bars span>button,html.tier-review .fx-rep li>.fx-x{display:
 .fxg-x{position:absolute;top:10px;left:10px;border:0;background:#eef3fb;border-radius:50%;width:32px;height:32px;cursor:pointer;font-size:1rem}
 .fxg-big{font-size:3rem;line-height:1.1}
 </style>
-<script id="fx-guest-js">
-/* ===== وضع الزائر (مراجعة نهائية مجانية): دخول بالاسم والموبايل + ترحيب + تتبع نشاط + قفل المنصة على السبورة/الميد تيرم =====
-   - مفيش أي تعديل في بوابة الدخول؛ كله إضافات من برّه (لف MODO_RPC + حقن زراير).
-   - بيعتمد على RPC اسمها guest_enter و guest_ping في Supabase (SQL جاهز في ملف guests.sql). */
-(function(){
-'use strict';
-if(window.__fxGuest)return;window.__fxGuest=1;
-var $=function(s,r){return(r||document).querySelector(s)};
-function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);v===null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}
-function ss(k,v){try{if(v===undefined)return sessionStorage.getItem(k);v===null?sessionStorage.removeItem(k):sessionStorage.setItem(k,v)}catch(e){}}
-function authA(){try{return JSON.parse(ls('modo_auth')||'null')}catch(e){return null}}
-function isAuth(){try{return typeof auth==='function'&&!!auth()}catch(e){return false}}
-function isGuest(){var a=authA();return!!(a&&a.tier==='review'&&isAuth())}
-function syncTier(){document.documentElement.classList.toggle('tier-review',isGuest())}
-function nm(s){return String(s||'').replace(/[​-‏‪-‮ـ]/g,'').replace(/\s+/g,' ').trim()}
-function AD(s){return s.replace(/[٠-٩]/g,function(c){return'٠١٢٣٤٥٦٧٨٩'.indexOf(c)}).replace(/[۰-۹]/g,function(c){return'۰۱۲۳۴۵۶۷۸۹'.indexOf(c)})}
-function ph(s){var p=AD(String(s||'')).replace(/\D/g,'');if(p.indexOf('0020')===0)p='0'+p.slice(4);else if(p.length===12&&p.indexOf('20')===0)p='0'+p.slice(2);else if(p.length===10&&p[0]==='1')p='0'+p;return p}
-function dev(){return ls('modo_dev')||''}
-/* دخول الزائر بيعمل reload: نتخطى شاشة التحميل (splash) ونفتح المنصة على طول */
-/* بعد ما المنصة تفتح نشيل إخفاء البوابة (لو الجلسة اتقفلت فعلاً هتظهر البوابة طبيعي) */
-setTimeout(function(){try{if(window.__fxSkipOff){var s=document.getElementById('spl');if(s)s.remove();document.body.style.overflow='';window.__fxSkipOff()}}catch(e){}},2500);
-if(ss('fx_skip')){ss('fx_skip',null);var spl0=document.getElementById('spl');if(spl0){spl0.remove();document.body.style.overflow=''}}
-function rpc(fn,d){return fetch(MODO_SB.url+'/rest/v1/rpc/'+fn,{method:'POST',headers:{'Content-Type':'application/json',apikey:MODO_SB.key,Authorization:'Bearer '+MODO_SB.key},body:JSON.stringify({d:d})}).then(function(r){return r.json()}).catch(function(){return{ok:false,err:'net'}})}
 
-/* الزائر ما بيتحققش منه handle_request، فالـ check الدوري بتاع البوابة بيعدّي له؛ والدخول بكود عادي بيشيل علامة الزائر */
-var o=window.MODO_RPC;
-if(typeof o==='function')window.MODO_RPC=function(d){
- if(d&&d.a==='check'&&String(d.code||'').indexOf('GUEST-')===0)return Promise.resolve({ok:true});
- return o.apply(this,arguments).then(function(r){if(d&&d.a==='login'&&r&&r.ok)ls('modo_guest',null);return r})};
-
-function saveGuest(r,p){
- ls('modo_auth',JSON.stringify({code:r.code,tok:r.token,name:r.name,tier:'review'}));
- ls('modo_reg','1');ls('modo_guest','1');ls('modo_rphone',p);ls('modo_rname',r.name);ls('modo_ok',String(Date.now()))}
-/* وضع "قريبًا": خليه false لما تحبي تفتحي الدخول كزائر فعليًا */
-var SOON=false;
-function soonMsg(){
- if($('#fxgOv'))return;
- var o=document.createElement('div');o.className='fxg-ov';o.id='fxgOv';
- o.innerHTML='<div class="fxg-c" role="dialog" aria-modal="true"><div class="fxg-big">⏳</div><h3>المراجعة النهائية ستظهر قريبًا</h3><p>انتظرونا 💙 هنفتحها لحضرتك أول ما تكون جاهزة.</p><button class="fxg-go" id="fxgBack">رجوع</button></div>';
- document.body.appendChild(o);
- function close(){o.remove()}
- $('#fxgBack',o).onclick=close;o.addEventListener('click',function(e){if(e.target===o)close()});o.onkeydown=function(e){if(e.key==='Escape')close()};
- setTimeout(function(){try{$('#fxgBack',o).focus()}catch(e){}},50)}
-function openGuest(){
- if(SOON)return soonMsg();
- if($('#fxgOv'))return;
- var o=document.createElement('div');o.className='fxg-ov';o.id='fxgOv';
- o.innerHTML='<div class="fxg-c" role="dialog" aria-modal="true"><button class="fxg-x" aria-label="إغلاق">✕</button><div class="fxg-big">🎓</div><h3>أهلاً بيكي يا بطلة التمريض</h3>'
- +'<p>المراجعة النهائية هدية مجانية منّا ليكي: سبورة وأرشيف محاضرات + امتحانات بابل شيت. اكتبي اسمك ورقم موبايلك وادخلي على طول — من غير دفع ومن غير كود ✨</p>'
- +'<label for="fxgN">الاسم بالكامل</label><input id="fxgN" autocomplete="name" placeholder="مثال: مروة أحمد علي" value="'+String(ls('modo_rname')||'').replace(/"/g,'')+'">'
- +'<label for="fxgP">رقم الموبايل</label><input id="fxgP" type="tel" inputmode="numeric" maxlength="15" autocomplete="tel" placeholder="01XXXXXXXXX" style="direction:ltr;text-align:center" value="'+String(ls('modo_rphone')||'').replace(/"/g,'')+'">'
- +'<div class="fxg-m" id="fxgM"></div><button class="fxg-go" id="fxgGo">ادخل المراجعة النهائية مجانًا 🎓</button></div>';
- document.body.appendChild(o);
- var iN=$('#fxgN',o),iP=$('#fxgP',o),b=$('#fxgGo',o),m=$('#fxgM',o);
- function err(t){m.textContent=t}
- function close(){o.remove()}
- $('.fxg-x',o).onclick=close;
- o.addEventListener('click',function(e){if(e.target===o)close()});
- function go(){
-  var n=nm(iN.value),p=ph(iP.value);
-  if(n.length<3)return err('اكتبي اسمك الكامل');
-  if(p.length<10||p.length>15)return err('اكتبي رقم موبايل صحيح');
-  err('');b.disabled=true;b.textContent='جارٍ الدخول…';
-  rpc('guest_enter',{name:n,phone:p,dev:dev()}).then(function(r){
-   if(!r||!r.ok){b.disabled=false;b.textContent='ادخل المراجعة النهائية مجانًا 🎓';return err(r&&r.err==='net'?'تعذّر الاتصال، اتأكدي من الإنترنت':r&&r.err==='badname'?'اكتبي اسمك الكامل':r&&r.err==='badphone'?'اكتبي رقم موبايل صحيح':'حصل خطأ في الخادم، حاولي تاني')}
-   saveGuest(r,p);ss('fx_welcome',r.name);ss('fx_gs','1');ss('fx_skip','1');location.reload()})}
- b.onclick=go;o.onkeydown=function(e){if(e.key==='Enter')go();else if(e.key==='Escape')close()};
- setTimeout(function(){try{iN.focus()}catch(e){}},50)}
-
-/* دخول تلقائي لو الزائر سجّل قبل كده (من غير ما يكتب بياناته تاني) */
-function autoEnter(){
- if(SOON||ss('fx_gauto')||authA()||!ls('modo_guest'))return;
- var n=ls('modo_rname'),p=ls('modo_rphone');if(!n||!p)return;
- ss('fx_gauto','1');
- rpc('guest_enter',{name:n,phone:p,dev:dev(),silent:'1'}).then(function(r){if(r&&r.ok){saveGuest(r,p);ss('fx_gs','1');ss('fx_skip','1');location.reload()}})}
-
-/* زرار الزائر في الـsplash وفي نموذج الدخول */
-function injectSplash(){
- var a=$('#spl .acts');if(!a||$('#fxgSb'))return;
- var x=document.createElement('button');x.className='spb sgv';x.id='fxgSb';x.type='button';x.textContent='🎓 الدخول كزائر لحضور المراجعة النهائية';
- var go=$('#sgo');a.insertBefore(x,go);
- var sb=$('#ssb');x.hidden=!!(sb&&sb.hidden);
- if(sb&&window.MutationObserver)new MutationObserver(function(){x.hidden=!!sb.hidden}).observe(sb,{attributes:true,attributeFilter:['hidden']});
- x.onclick=function(){var s=$('#spl');if(s){s.classList.add('out');document.body.style.overflow='';setTimeout(function(){s.remove()},700)}openGuest()}}
-function injectGate(){
- var b=$('#mgb');if(!b||!$('#mgs')||$('#fxgGb'))return;
- var x=document.createElement('button');x.type='button';x.id='fxgGb';x.className='fxg-gb';x.textContent='🎓 الدخول كزائر لحضور المراجعة النهائية';x.onclick=openGuest;b.appendChild(x)}
-(function(){var b=$('#mgb');if(b&&window.MutationObserver)new MutationObserver(injectGate).observe(b,{childList:true});injectGate();injectSplash()})();
-
-/* رسالة الترحيب بعد الدخول */
-function welcomeTry(){
- var n=ss('fx_welcome');if(!n)return true;
- if(!isAuth()||$('#spl'))return false;
- ss('fx_welcome',null);
- var o=document.createElement('div');o.className='fxg-ov';
- o.innerHTML='<div class="fxg-c"><div class="fxg-big">🌷</div><h3>أهلاً '+String(n).split(' ')[0].replace(/[<>&"]/g,'')+' 💙</h3>'
- +'<p>يا رب المراجعة دي تكون سبب في نجاحك وفرحتك. إحنا معاكي خطوة بخطوة، وفخورين بيكي وبمجهودك.</p>'
- +'<p><b>اسمك اتسجّل عندنا في المنصة</b> ✅ وبنتابع بس إنك بتستفيدي من المراجعة.</p><button class="fxg-go" id="fxgW">يلا نبدأ المراجعة النهائية 🎓</button></div>';
- document.body.appendChild(o);
- var t=setTimeout(close,9000);function close(){clearTimeout(t);o.remove()}
- $('#fxgW',o).onclick=close;return true}
-var wt=setInterval(function(){if(welcomeTry())clearInterval(wt)},300);
-
-/* تتبّع الزائر: ثواني النشاط + عدد النقرات + أول زيارة (كل 30 ثانية) */
-var gT=null;
-function track(){
- if(gT||!isGuest())return;var A=authA();
- var secs=0,acts=0,last=Date.now(),ns=ss('fx_gs')?0:1;ss('fx_gs','1');
- function mark(){last=Date.now()}
- ['pointerdown','keydown','scroll','touchstart'].forEach(function(ev){addEventListener(ev,mark,{passive:true,capture:true})});
- addEventListener('click',function(e){var t=e.target;if(!t||!t.closest||t.closest('#mg')||t.closest('.fxg-ov'))return;if(t.closest('button,a,[onclick],[data-tab]'))acts++},true);
- setInterval(function(){if(!document.hidden&&Date.now()-last<60000)secs++},1000);
- function flush(ka){if(!isGuest())return;if(!secs&&!acts&&!ns)return;
-  var body=JSON.stringify({d:{code:A.code,tok:A.tok,dev:dev(),secs:Math.min(secs,120),acts:acts,ns:ns}});secs=0;acts=0;ns=0;
-  try{fetch(MODO_SB.url+'/rest/v1/rpc/guest_ping',{method:'POST',keepalive:!!ka,headers:{'Content-Type':'application/json',apikey:MODO_SB.key,Authorization:'Bearer '+MODO_SB.key},body:body}).catch(function(){})}catch(e){}}
- gT=setInterval(function(){flush(0)},30000);setTimeout(function(){flush(0)},4000);
- document.addEventListener('visibilitychange',function(){if(document.hidden)flush(1)});addEventListener('pagehide',function(){flush(1)})}
-
-/* قفل المنصة على الزائر: أي صفحة غير السبورة ترجّعه للسبورة، والـchips تتمسح */
-var r1=window.render;
-if(typeof r1==='function')window.render=function(){
- try{if(isGuest()&&typeof cur!=='undefined'&&cur!==-6)cur=-6}catch(e){}
- var out=r1.apply(this,arguments);
- try{if(isGuest()){var c=document.getElementById('chips');if(c)c.innerHTML=''}}catch(e){}
- return out};
-
-function onAuth(){syncTier();try{track()}catch(e){}if(!isAuth())autoEnter()}
-window.addEventListener('modo-auth',onAuth);
-syncTier();try{track()}catch(e){}
-if(!authA())autoEnter();
-})();
-</script>
 
 </body>
 </html>
